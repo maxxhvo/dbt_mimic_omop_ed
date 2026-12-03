@@ -10,3 +10,26 @@ data/mimic/physionet.org/
 data/athena_vocabulary/*.csv
 *.duckdb
 *.user.yml
+
+
+
+# --- local additions ---
+# MIMIC data (credentialed; never commit, even as symlinks)
+data/mimic/mimic-iv-*/
+data/mimic/**/*.csv.gz
+data/athena_vocabulary/
+*.duckdb
+*.duckdb.tmp/
+*.duckdb.wal
+
+# run logs and backups
+*.log
+*.log~
+*.bak
+*.bak2
+
+# editor / notebook clutter
+.ipynb_checkpoints/
+.vscode/
+EOF
+git status
