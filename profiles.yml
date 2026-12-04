@@ -8,5 +8,5 @@ dbt_mimic_omop:
       threads: 1
       settings:
         preserve_insertion_order: false
-        memory_limit: '18GB'
-        max_memory: '18GB'
+        memory_limit: '16GB'
+        max_memory: '16GB'
