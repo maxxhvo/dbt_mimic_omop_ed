@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-# MIMIC-IV 3.1 (+ MIMIC-IV-ED 2.2) -> OMOP CDM with dbt_mimic_omop (DuckDB)
+# MIMIC-IV 3.1 (+ MIMIC-IV-ED 2.2) -> OMOP CDM with dbt_mimic_omop_ed (DuckDB)
 # Commands actually used, in order, with the fixes that were needed.
-# Repo: ~/Documents/Github/dbt_mimic_omop  (fork of CogStack/dbt_mimic_omop)
+# Repo: ~/Documents/Github/dbt_mimic_omop_ed  (fork of CogStack/dbt_mimic_omop)
 # Machine: Fedora 43, Ryzen 7 7800X3D (16 threads), 30 GB RAM, btrfs root
 # NOTE: this is a log of steps, not a script to run top-to-bottom.
 #       Several steps are one-time only (marked ONE-TIME).
 # =============================================================================
 
-REPO=~/Documents/Github/dbt_mimic_omop
+REPO=~/Documents/Github/dbt_mimic_omop_ed
 DATA="/run/media/Max_Vo/Simple Volume/datasets"      # external NTFS drive
 cd "$REPO"
 

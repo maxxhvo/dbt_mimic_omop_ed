@@ -1,6 +1,6 @@
 # MIMIC-IV-ED model implementation notes
 
-How the MIMIC-IV-ED module (v2.2) was added to the `dbt_mimic_omop` ETL (CogStack fork, MIMIC-IV v3.1, DuckDB).
+How the MIMIC-IV-ED module (v2.2) was added to the CogStack `dbt_mimic_omop` ETL in this fork, `dbt_mimic_omop_ed` (MIMIC-IV v3.1, DuckDB).
 The upstream ETL converts hospital and ICU data only; these notes cover the models added for the ED.
 
 **Status:** ED visits, triage vitals/pain, ESI and chief complaint are in OMOP and verified against the raw data (section 6).

@@ -1,5 +1,5 @@
 Utilized Command"
-cd ~/Documents/Github/dbt_mimic_omop
+cd ~/Documents/Github/dbt_mimic_omop_ed
 {
 echo "=== gold measurement ===";   sed -n '1,80p' models/gold/measurement/measurement.sql
 echo "=== gold observation ===";   sed -n '1,80p' models/gold/observation/observation.sql
