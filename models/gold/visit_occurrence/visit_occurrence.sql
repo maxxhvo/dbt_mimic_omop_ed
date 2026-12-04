@@ -1,7 +1,10 @@
 SELECT
     src.visit_occurrence_id AS visit_occurrence_id,
     per.person_id AS person_id,
-    COALESCE(lat.target_concept_id, 0) AS visit_concept_id,
+    -- 9203 is the concept_id for "Emergency Room Visit", OMOP's standard concept for an ED encounter
+    CASE WHEN src.unit_id = 'visit.edstays' THEN 9203   
+        ELSE COALESCE(lat.target_concept_id, 0) END AS visit_concept_id,
+    --
     CAST(src.start_datetime AS DATE) AS visit_start_date,
     src.start_datetime AS visit_start_datetime,
     CAST(src.end_datetime AS DATE) AS visit_end_date,
@@ -24,7 +27,9 @@ SELECT
     src.discharge_location AS discharged_to_source_value,
     LAG(src.visit_occurrence_id) OVER (
         PARTITION BY subject_id, hadm_id
-        ORDER BY start_datetime
+        ORDER BY start_datetime,
+                 CASE WHEN src.unit_id = 'visit.edstays' THEN 0 ELSE 1 END   
+                 -- ED stay first on ties; there are still some ED visits that occur after admission begins
     ) AS preceding_visit_occurrence_id
 FROM
     {{ ref("int__lk_visit_clean") }} AS src

@@ -134,3 +134,5 @@ SELECT
     src.trace_id AS trace_id
 FROM
     lk_visit_no_hadm_dist AS src -- adm
+UNION ALL
+SELECT * FROM {{ ref("int__lk_visit_ed") }}

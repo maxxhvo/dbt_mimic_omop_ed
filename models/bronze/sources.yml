@@ -6,6 +6,8 @@ sources:
     schema: mimic
     tables:
       - name: admissions
+      - name: edstays
+      - name: triage
       - name: caregiver
       - name: chartevents
       - name: d_hcpcs
