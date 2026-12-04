@@ -201,3 +201,39 @@ INNER JOIN
 LEFT JOIN
     {{ ref('provider') }} AS prov
         ON prov.provider_source_value = CAST(src.provider_id AS TEXT)
+UNION ALL
+
+-- MIMIC-IV-ED triage vitals and pain (models/silver/ed/int__lk_meas_ed.sql)
+SELECT
+    src.measurement_id AS measurement_id,
+    per.person_id AS person_id,
+    CAST(src.target_concept_id AS BIGINT) AS measurement_concept_id,
+    CAST(src.start_datetime AS DATE) AS measurement_date,
+    src.start_datetime AS measurement_datetime,
+    CAST(NULL AS VARCHAR(10)) AS measurement_time,
+    32817 AS measurement_type_concept_id, -- EHR
+    CAST(NULL AS BIGINT) AS operator_concept_id,
+    CAST(src.value_as_number AS DOUBLE) AS value_as_number,
+    CAST(NULL AS BIGINT) AS value_as_concept_id,
+    CAST(src.unit_concept_id AS BIGINT) AS unit_concept_id,
+    CAST(NULL AS DOUBLE) AS range_low,
+    CAST(NULL AS DOUBLE) AS range_high,
+    CAST(NULL AS UBIGINT) AS provider_id,
+    vis.visit_occurrence_id AS visit_occurrence_id,
+    NULL AS visit_detail_id,
+    src.source_code AS measurement_source_value,
+    CAST(0 AS BIGINT) AS measurement_source_concept_id,
+    src.unit_source_value AS unit_source_value,
+    CAST(NULL AS BIGINT) AS unit_source_concept_id,
+    src.value_source_value AS value_source_value,
+    NULL AS measurement_event_id,
+    NULL AS meas_event_field_concept_id
+FROM
+    {{ ref('int__lk_meas_ed') }} AS src
+INNER JOIN
+    {{ ref('person') }} AS per
+        ON CAST(src.subject_id AS TEXT) = per.person_source_value
+INNER JOIN
+    {{ ref('visit_occurrence') }} AS vis
+        ON vis.visit_source_value =
+            CONCAT(CAST(src.subject_id AS TEXT), '|ed|', CAST(src.stay_id AS TEXT))

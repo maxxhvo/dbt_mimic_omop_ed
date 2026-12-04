@@ -193,3 +193,40 @@ LEFT JOIN
         ON prov.provider_source_value = CAST(src.provider_id AS TEXT)
 WHERE
     src.target_domain_id = 'Observation'
+UNION ALL
+
+-- MIMIC-IV-ED triage ESI level and chief complaint (models/silver/ed/int__lk_observation_ed.sql)
+SELECT
+    src.observation_id AS observation_id,
+    per.person_id AS person_id,
+    CAST(src.target_concept_id AS BIGINT) AS observation_concept_id,
+    CAST(src.start_datetime AS DATE) AS observation_date,
+    src.start_datetime AS observation_datetime,
+    32817 AS observation_type_concept_id, -- EHR
+    CAST(src.value_as_number AS DOUBLE) AS value_as_number,
+    src.value_as_string AS value_as_string,
+    CASE
+        WHEN src.value_as_string IS NOT NULL THEN CAST(0 AS BIGINT)
+        ELSE NULL
+    END AS value_as_concept_id,
+    NULL AS qualifier_concept_id,
+    NULL AS unit_concept_id,
+    CAST(NULL AS UBIGINT) AS provider_id,
+    vis.visit_occurrence_id AS visit_occurrence_id,
+    CAST(NULL AS BIGINT) AS visit_detail_id,
+    src.source_code AS observation_source_value,
+    CAST(0 AS BIGINT) AS observation_source_concept_id,
+    NULL AS unit_source_value,
+    CAST(NULL AS VARCHAR(50)) AS qualifier_source_value,
+    CAST(NULL AS VARCHAR(50)) AS value_source_value,
+    NULL AS observation_event_id,
+    NULL AS obs_event_field_concept_id
+FROM
+    {{ ref('int__lk_observation_ed') }} AS src
+INNER JOIN
+    {{ ref('person') }} AS per
+        ON CAST(src.subject_id AS TEXT) = per.person_source_value
+INNER JOIN
+    {{ ref('visit_occurrence') }} AS vis
+        ON vis.visit_source_value =
+            CONCAT(CAST(src.subject_id AS TEXT), '|ed|', CAST(src.stay_id AS TEXT))
