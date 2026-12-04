@@ -1,12 +1,11 @@
 source_table,source_column,omop_table,target_concept_id,concept_name,domain_id,vocabulary_id,concept_code,notes
-edstays,stay_id,visit_occurrence,9203,Emergency Room Visit,Visit,Visit,ER,ED stay without admission
-edstays,stay_id,visit_occurrence,262,Emergency Room and Inpatient Visit,Visit,Visit,ERIP,ED stay with hadm_id (admitted)
-triage,heartrate,measurement,3027018,Heart rate,Measurement,LOINC,8867-4,
-triage,resprate,measurement,3024171,Respiratory rate,Measurement,LOINC,9279-1,
-triage,sbp,measurement,3004249,Systolic blood pressure,Measurement,LOINC,8480-6,
-triage,dbp,measurement,3012888,Diastolic blood pressure,Measurement,LOINC,8462-4,
-triage,temperature,measurement,3020891,Body temperature,Measurement,LOINC,8310-5,MIMIC records Fahrenheit
-triage,o2sat,measurement,40762499,Oxygen saturation in Arterial blood by Pulse oximetry,Measurement,LOINC,59408-5,
-triage,pain,measurement,43055141,Pain severity - 0-10 verbal numeric rating [Score] - Reported,Measurement,LOINC,72514-3,Free text; clean to 0-10 first
-triage,chiefcomplaint,observation,3019237,Chief complaint - Reported,Observation,LOINC,8661-1,Text in value_as_string
+edstays,stay_id,visit_occurrence,9203,Emergency Room Visit,Visit,Visit,ER,Every ED stay; admitted stays are linked from the admission via preceding_visit_occurrence_id
+triage,heartrate,measurement,3027018,Heart rate,Measurement,LOINC,8867-4,Unit 8541 per minute
+triage,resprate,measurement,3024171,Respiratory rate,Measurement,LOINC,9279-1,Unit 8541 per minute
+triage,sbp,measurement,3004249,Systolic blood pressure,Measurement,LOINC,8480-6,Unit 8876 mmHg
+triage,dbp,measurement,3012888,Diastolic blood pressure,Measurement,LOINC,8462-4,Unit 8876 mmHg
+triage,temperature,measurement,3020891,Body temperature,Measurement,LOINC,8310-5,Unit 9289 degree Fahrenheit (MIMIC records F)
+triage,o2sat,measurement,40762499,Oxygen saturation in Arterial blood by Pulse oximetry,Measurement,LOINC,59408-5,Unit 8554 percent
+triage,pain,measurement,43055141,Pain severity - 0-10 verbal numeric rating [Score] - Reported,Measurement,LOINC,72514-3,Number only if valid 0-10; raw text in value_source_value
+triage,chiefcomplaint,observation,3019237,Chief complaint - Reported,Observation,LOINC,8661-1,Text in value_as_string (cut at 60 characters)
 triage,acuity,observation,46235367,Emergency severity index [ESI],Observation,LOINC,75636-1,ESI level 1-5 in value_as_number
