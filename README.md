@@ -1,3 +1,49 @@
+# dbt_mimic_omop_ed
+
+Fork of [CogStack/dbt_mimic_omop](https://github.com/CogStack/dbt_mimic_omop). Adds MIMIC-IV-ED (ED stays as 9203 visits, triage vitals, ESI and chief complaint) and fixes `observation_period`. See [docs/mimic-iv-ed_model_implementation_notes.md](docs/mimic-iv-ed_model_implementation_notes.md).
+
+Built for a course project (UCLA Biostatistics 218, OHDSI/OMOP) on ED triage, building on the MIMIC-IV-ED benchmark of Xie et al. (2022).
+
+### Changes in this fork
+
+| Area | Change | Files |
+|---|---|---|
+| ED visits | One `visit_occurrence` row per ED stay (concept 9203, Emergency Room Visit), unioned into the visit pipeline. Admissions point back to their ED visit through `preceding_visit_occurrence_id` (ED stay sorted first when start times tie). | `models/silver/ed/int__lk_visit_ed.sql`, `models/silver/admissions/int__lk_visit_clean.sql`, `models/gold/visit_occurrence/visit_occurrence.sql` |
+| Triage | Vitals and pain in `measurement`; ESI level and chief complaint in `observation`. Dated at ED arrival and linked to the ED visit. | `models/silver/ed/int__lk_meas_ed.sql`, `models/silver/ed/int__lk_observation_ed.sql`, gold `measurement.sql`, `observation.sql` |
+| Sources | `edstays` and `triage` declared as MIMIC sources | `models/bronze/sources.yml` |
+| `observation_period` | Fixed upstream bug: removed lineage columns not present in the gold tables and matched the contract types | `models/gold/observation_period/` |
+| Concept map | Seed documenting the ED concept mappings (not read by the models) | `seeds/ed_concept_map.csv` |
+| Environment | Python pinned to 3.12 (dbt fails on 3.14); DuckDB memory limits and `preserve_insertion_order: false` | `.python-version`, `profiles.yml` |
+
+Results (MIMIC-IV 3.1 + MIMIC-IV-ED 2.2): 425,011 ED visits, 201,736 admissions linked to their ED visit, 418,025 ESI records, 343,746 observation periods.
+
+### Running this fork
+
+Differences from the upstream guide below:
+
+1. **Also download MIMIC-IV-ED 2.2** into `data/mimic`, so `load_mimic_to_duckdb.py` loads `edstays` and `triage` into the `mimic` schema:
+   ```
+   wget -r -N -c -np --user <PhysioNet Username> --ask-password \
+        -P data/mimic \
+        https://physionet.org/files/mimic-iv-ed/2.2/
+   ```
+2. **Run Python and dbt through uv, with the repo profile:** `uv run dbt ... --profiles-dir .`
+3. **Notes and CXR are not used.** Build everything except those models (takes hours; run it inside `tmux`):
+   ```
+   uv run dbt run --profiles-dir . \
+     --exclude tag:mimic_cxr image_occurrence image_feature \
+               note note_nlp stg__discharge stg__radiology \
+               stg__discharge_annotations stg__radiology_annotations
+   ```
+   The three metrics tables (`me_*`) then fail, because they reference `note` and `image_occurrence`. Nothing else depends on them.
+4. **DuckDB settings:** `profiles.yml` sets `memory_limit` / `max_memory` to 18GB; adjust to your machine. Do not set `temp_directory` (dbt-duckdb re-applies it on each connection and fails with "Cannot switch temporary directory").
+
+Further documentation: [ED implementation notes](docs/mimic-iv-ed_model_implementation_notes.md), [vocabularies used](docs/vocabularies.md), [step-by-step ETL notebook](docs/mimic_omop_etl.ipynb).
+
+---
+
+*Original README from CogStack/dbt_mimic_omop follows.*
+
 # Convert MIMIC-IV to OMOP Format with this Conversion Tool
 
 Use DBT to convert the MIMIC-IV dataset to OMOP CDM format, with an optional extension for MIMIC-CXR chest X-ray imaging data following the [OHDSI Medical Imaging CDM (MI-CDM)](https://ohdsi.github.io/CommonDataModel/) specification.
