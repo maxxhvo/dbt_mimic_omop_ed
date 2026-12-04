@@ -2,7 +2,7 @@
 
 Fork of [CogStack/dbt_mimic_omop](https://github.com/CogStack/dbt_mimic_omop). Adds MIMIC-IV-ED (ED stays as 9203 visits, triage vitals, ESI and chief complaint) and fixes `observation_period`. See [docs/mimic-iv-ed_model_implementation_notes.md](docs/mimic-iv-ed_model_implementation_notes.md).
 
-Built for a course project (UCLA Biostatistics 218, OHDSI/OMOP) on ED triage, building on the MIMIC-IV-ED benchmark of Xie et al. (2022).
+Built for [mimic-ed-triage-omop](https://github.com/maxxhvo/mimic-ed-triage-omop), which builds on the MIMIC-IV-ED benchmark of Xie et al. (2022) and adds a comparison of misclassification across ED triage methods.
 
 ### Changes in this fork
 
