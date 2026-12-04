@@ -1,7 +1,6 @@
 # Athena vocabularies for the MIMIC-IV → OMOP ETL
 
 Download checked on 2026-12-01 against `data/athena_vocabulary/VOCABULARY.csv`.
-All 25 vocabularies below are present. CPT4 was not downloaded (needs a UMLS licence; not needed for this project).
 
 ## 1. MIMIC-IV (hospital and ICU modules)
 
