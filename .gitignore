@@ -14,7 +14,7 @@ data/athena_vocabulary/*.csv
 
 
 # --- local additions ---
-# MIMIC data (credentialed; never commit, even as symlinks)
+# MIMIC data (credentialed)
 data/mimic/mimic-iv-*/
 data/mimic/**/*.csv.gz
 data/athena_vocabulary/

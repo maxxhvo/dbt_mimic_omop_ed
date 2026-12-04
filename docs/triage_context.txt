@@ -1,0 +1,310 @@
+Utilized Command"
+cd ~/Documents/Github/dbt_mimic_omop
+{
+echo "=== gold measurement ===";   sed -n '1,80p' models/gold/measurement/measurement.sql
+echo "=== gold observation ===";   sed -n '1,80p' models/gold/observation/observation.sql
+echo "=== contracts ===";          grep -n "name:\|data_type:" models/gold/measurement/*.yml models/gold/observation/*.yml
+echo "=== silver files ===";       ls models/silver/*/ | grep -iE "meas|obs"
+echo "=== raw triage ===";         uv run python -c "import duckdb; c=duckdb.connect('data/mimic_to_omop.duckdb', read_only=True); print(c.sql('describe mimic.triage')); print(c.sql('select * from mimic.triage limit 5'))"
+} > triage_context.txt 2>&1
+wc -l triage_context.txt
+"
+
+
+=== gold measurement ===
+SELECT
+    src.measurement_id AS measurement_id,
+    per.person_id AS person_id,
+    COALESCE(src.target_concept_id, 0) AS measurement_concept_id,
+    CAST(src.start_datetime AS DATE) AS measurement_date,
+    src.start_datetime AS measurement_datetime,
+    CAST(NULL AS VARCHAR(10)) AS measurement_time,
+    32856 AS measurement_type_concept_id, -- OMOP4976929 Lab
+    src.operator_concept_id AS operator_concept_id,
+    CAST(src.value_as_number AS DOUBLE) AS value_as_number,  -- to move CAST to mapped/clean
+    CAST(NULL AS BIGINT) AS value_as_concept_id,
+    src.unit_concept_id AS unit_concept_id,
+    src.range_low AS range_low,
+    src.range_high AS range_high,
+    prov.provider_id AS provider_id,
+    vis.visit_occurrence_id AS visit_occurrence_id,
+    NULL AS visit_detail_id,
+    src.source_code AS measurement_source_value,
+    src.source_concept_id AS measurement_source_concept_id,
+    src.unit_source_value AS unit_source_value,
+    src.unit_source_concept_id AS unit_source_concept_id,
+    src.value_source_value AS value_source_value,
+    NULL AS measurement_event_id,
+    NULL AS meas_event_field_concept_id
+FROM
+    {{ ref('int__lk_meas_labevents_mapped') }} src
+INNER JOIN
+    {{ ref('person') }} per
+        ON CAST(src.subject_id AS TEXT) = per.person_source_value
+INNER JOIN
+    {{ ref('visit_occurrence') }} vis
+        ON vis.visit_source_value =
+            CONCAT(CAST(src.subject_id AS TEXT), '|',
+                COALESCE(CAST(src.hadm_id AS TEXT), CAST(src.date_id AS TEXT)))
+LEFT JOIN
+    {{ ref('provider') }} prov
+        ON prov.provider_source_value = CAST(src.provider_id AS TEXT)
+WHERE
+    src.target_domain_id = 'Measurement'
+
+UNION ALL
+
+SELECT
+    src.measurement_id AS measurement_id,
+    per.person_id AS person_id,
+    COALESCE(src.target_concept_id, 0) AS measurement_concept_id,
+    CAST(src.start_datetime AS DATE) AS measurement_date,
+    src.start_datetime AS measurement_datetime,
+    CAST(NULL AS VARCHAR(10)) AS measurement_time,
+    src.type_concept_id AS measurement_type_concept_id,
+    CAST(NULL AS BIGINT) AS operator_concept_id,
+    src.value_as_number AS value_as_number,
+    src.value_as_concept_id AS value_as_concept_id,
+    src.unit_concept_id AS unit_concept_id,
+    CAST(NULL AS DOUBLE) AS range_low,
+    CAST(NULL AS DOUBLE) AS range_high,
+    prov.provider_id AS provider_id,
+    vis.visit_occurrence_id AS visit_occurrence_id,
+    NULL AS visit_detail_id,
+    src.source_code AS measurement_source_value,
+    src.source_concept_id AS measurement_source_concept_id,
+    src.unit_source_value AS unit_source_value,
+    src.unit_source_concept_id AS unit_source_concept_id,
+    src.value_source_value AS value_source_value,
+    NULL AS measurement_event_id,
+    NULL AS meas_event_field_concept_id
+FROM
+    {{ ref('int__lk_chartevents_mapped') }} AS src
+INNER JOIN
+    {{ ref('person') }} AS per
+        ON CAST(src.subject_id AS TEXT) = per.person_source_value
+INNER JOIN
+    {{ ref('visit_occurrence') }} AS vis
+        ON vis.visit_source_value =
+            CONCAT(CAST(src.subject_id AS TEXT), '|', CAST(src.hadm_id AS TEXT))
+LEFT JOIN
+    {{ ref('provider') }} AS prov
+        ON prov.provider_source_value = CAST(src.provider_id AS TEXT)
+WHERE
+    src.target_domain_id = 'Measurement'
+=== gold observation ===
+SELECT
+    hash(per.person_id, src.load_table_id, src.load_row_id) AS observation_id,
+    per.person_id AS person_id,
+    src.target_concept_id AS observation_concept_id,
+    CAST(src.start_datetime AS DATE) AS observation_date,
+    src.start_datetime AS observation_datetime,
+    src.type_concept_id AS observation_type_concept_id,
+    NULL AS value_as_number,
+    src.value_as_string AS value_as_string,
+    CASE
+        WHEN src.value_as_string IS NOT NULL THEN COALESCE(src.value_as_concept_id, 0)
+        ELSE NULL
+    END AS value_as_concept_id,
+    NULL AS qualifier_concept_id,
+    NULL AS unit_concept_id,
+    prov.provider_id AS provider_id,
+    vis.visit_occurrence_id AS visit_occurrence_id,
+    CAST(NULL AS BIGINT) AS visit_detail_id,
+    src.source_code AS observation_source_value,
+    src.source_concept_id AS observation_source_concept_id,
+    NULL AS unit_source_value,
+    CAST(NULL AS VARCHAR(50)) AS qualifier_source_value,
+    CAST(NULL AS VARCHAR(50)) AS value_source_value,
+    NULL AS observation_event_id,
+    NULL AS obs_event_field_concept_id
+FROM
+    {{ ref('int__lk_observation_mapped') }} AS src
+INNER JOIN
+    {{ ref('person') }} AS per
+        ON CAST(src.subject_id AS TEXT) = per.person_source_value
+INNER JOIN
+    {{ ref('visit_occurrence') }} AS vis
+        ON vis.visit_source_value = CONCAT(CAST(src.subject_id AS TEXT), '|', CAST(src.hadm_id AS TEXT))
+LEFT JOIN
+    {{ ref('provider') }} AS prov
+        ON prov.provider_source_value = CAST(src.provider_id AS TEXT)
+WHERE
+    src.target_domain_id = 'Observation'
+    
+UNION ALL
+
+SELECT
+    src.measurement_id AS observation_id, -- id is generated already
+    per.person_id AS person_id,
+    src.target_concept_id AS observation_concept_id,
+    CAST(src.start_datetime AS DATE) AS observation_date,
+    src.start_datetime AS observation_datetime,
+    src.type_concept_id AS observation_type_concept_id,
+    src.value_as_number AS value_as_number,
+    src.value_source_value AS value_as_string,
+    CASE
+        WHEN src.value_source_value IS NOT NULL THEN COALESCE(src.value_as_concept_id, 0)
+        ELSE NULL
+    END AS value_as_concept_id,
+    NULL AS qualifier_concept_id,
+    src.unit_concept_id AS unit_concept_id,
+    prov.provider_id AS provider_id,
+    vis.visit_occurrence_id AS visit_occurrence_id,
+    CAST(NULL AS BIGINT) AS visit_detail_id,
+    src.source_code AS observation_source_value,
+    src.source_concept_id AS observation_source_concept_id,
+    src.unit_source_value AS unit_source_value,
+    CAST(NULL AS VARCHAR(50)) AS qualifier_source_value,
+    CAST(NULL AS VARCHAR(50)) AS value_source_value,
+    NULL AS observation_event_id,
+    NULL AS obs_event_field_concept_id
+FROM
+    {{ ref('int__lk_chartevents_mapped') }} AS src
+INNER JOIN
+    {{ ref('person') }} AS per
+        ON CAST(src.subject_id AS TEXT) = per.person_source_value
+INNER JOIN
+    {{ ref('visit_occurrence') }} AS vis
+        ON vis.visit_source_value = CONCAT(CAST(src.subject_id AS TEXT), '|', CAST(src.hadm_id AS TEXT))
+LEFT JOIN
+    {{ ref('provider') }} AS prov
+        ON prov.provider_source_value = CAST(src.provider_id AS TEXT)
+WHERE
+    src.target_domain_id = 'Observation'
+
+=== contracts ===
+models/gold/measurement/models.yml:4:  - name: measurement
+models/gold/measurement/models.yml:16:      - name: measurement_id
+models/gold/measurement/models.yml:17:        data_type: UBIGINT
+models/gold/measurement/models.yml:23:      - name: person_id
+models/gold/measurement/models.yml:24:        data_type: UBIGINT
+models/gold/measurement/models.yml:29:      - name: measurement_concept_id
+models/gold/measurement/models.yml:30:        data_type: BIGINT
+models/gold/measurement/models.yml:35:      - name: measurement_date
+models/gold/measurement/models.yml:36:        data_type: DATE
+models/gold/measurement/models.yml:41:      - name: measurement_datetime
+models/gold/measurement/models.yml:42:        data_type: DATETIME
+models/gold/measurement/models.yml:45:      - name: measurement_time
+models/gold/measurement/models.yml:46:        data_type: VARCHAR(10)
+models/gold/measurement/models.yml:49:      - name: measurement_type_concept_id
+models/gold/measurement/models.yml:50:        data_type: INT
+models/gold/measurement/models.yml:55:      - name: operator_concept_id
+models/gold/measurement/models.yml:56:        data_type: BIGINT
+models/gold/measurement/models.yml:59:      - name: value_as_number
+models/gold/measurement/models.yml:60:        data_type: DOUBLE
+models/gold/measurement/models.yml:63:      - name: value_as_concept_id
+models/gold/measurement/models.yml:64:        data_type: BIGINT
+models/gold/measurement/models.yml:67:      - name: unit_concept_id
+models/gold/measurement/models.yml:68:        data_type: BIGINT
+models/gold/measurement/models.yml:71:      - name: range_low
+models/gold/measurement/models.yml:72:        data_type: DOUBLE
+models/gold/measurement/models.yml:75:      - name: range_high
+models/gold/measurement/models.yml:76:        data_type: DOUBLE
+models/gold/measurement/models.yml:79:      - name: provider_id
+models/gold/measurement/models.yml:80:        data_type: UBIGINT
+models/gold/measurement/models.yml:83:      - name: visit_occurrence_id
+models/gold/measurement/models.yml:84:        data_type: UBIGINT
+models/gold/measurement/models.yml:87:      - name: visit_detail_id
+models/gold/measurement/models.yml:88:        data_type: INT
+models/gold/measurement/models.yml:91:      - name: measurement_source_value
+models/gold/measurement/models.yml:92:        data_type: VARCHAR(50)
+models/gold/measurement/models.yml:95:      - name: measurement_source_concept_id
+models/gold/measurement/models.yml:96:        data_type: BIGINT
+models/gold/measurement/models.yml:99:      - name: unit_source_value
+models/gold/measurement/models.yml:100:        data_type: VARCHAR(50)
+models/gold/measurement/models.yml:103:      - name: unit_source_concept_id
+models/gold/measurement/models.yml:104:        data_type: BIGINT
+models/gold/measurement/models.yml:107:      - name: value_source_value
+models/gold/measurement/models.yml:108:        data_type: VARCHAR(50)
+models/gold/measurement/models.yml:111:      - name: measurement_event_id
+models/gold/measurement/models.yml:112:        data_type: INT
+models/gold/measurement/models.yml:115:      - name: meas_event_field_concept_id
+models/gold/measurement/models.yml:116:        data_type: INT
+models/gold/observation/models.yml:4:  - name: observation
+models/gold/observation/models.yml:17:      - name: observation_id
+models/gold/observation/models.yml:18:        data_type: UBIGINT
+models/gold/observation/models.yml:24:      - name: person_id
+models/gold/observation/models.yml:25:        data_type: UBIGINT
+models/gold/observation/models.yml:30:      - name: observation_concept_id
+models/gold/observation/models.yml:31:        data_type: BIGINT
+models/gold/observation/models.yml:36:      - name: observation_date
+models/gold/observation/models.yml:37:        data_type: DATE
+models/gold/observation/models.yml:42:      - name: observation_datetime
+models/gold/observation/models.yml:43:        data_type: DATETIME
+models/gold/observation/models.yml:46:      - name: observation_type_concept_id
+models/gold/observation/models.yml:47:        data_type: INT
+models/gold/observation/models.yml:52:      - name: value_as_number
+models/gold/observation/models.yml:53:        data_type: DOUBLE
+models/gold/observation/models.yml:56:      - name: value_as_string
+models/gold/observation/models.yml:57:        data_type: VARCHAR(60)
+models/gold/observation/models.yml:60:      - name: value_as_concept_id
+models/gold/observation/models.yml:61:        data_type: BIGINT
+models/gold/observation/models.yml:64:      - name: qualifier_concept_id
+models/gold/observation/models.yml:65:        data_type: INT
+models/gold/observation/models.yml:68:      - name: unit_concept_id
+models/gold/observation/models.yml:69:        data_type: BIGINT
+models/gold/observation/models.yml:72:      - name: provider_id
+models/gold/observation/models.yml:73:        data_type: UBIGINT
+models/gold/observation/models.yml:76:      - name: visit_occurrence_id
+models/gold/observation/models.yml:77:        data_type: UBIGINT
+models/gold/observation/models.yml:80:      - name: visit_detail_id
+models/gold/observation/models.yml:81:        data_type: BIGINT
+models/gold/observation/models.yml:84:      - name: observation_source_value
+models/gold/observation/models.yml:85:        data_type: VARCHAR(50)
+models/gold/observation/models.yml:88:      - name: observation_source_concept_id
+models/gold/observation/models.yml:89:        data_type: BIGINT
+models/gold/observation/models.yml:92:      - name: unit_source_value
+models/gold/observation/models.yml:93:        data_type: VARCHAR(50)
+models/gold/observation/models.yml:96:      - name: qualifier_source_value
+models/gold/observation/models.yml:97:        data_type: VARCHAR(50)
+models/gold/observation/models.yml:100:      - name: value_source_value
+models/gold/observation/models.yml:101:        data_type: VARCHAR(50)
+models/gold/observation/models.yml:104:      - name: observation_event_id
+models/gold/observation/models.yml:105:        data_type: INT
+models/gold/observation/models.yml:108:      - name: obs_event_field_concept_id
+models/gold/observation/models.yml:109:        data_type: INT
+=== silver files ===
+int__lk_observation_clean.sql
+int__lk_observation_mapped.sql
+int__lk_meas_d_labitems_concept.sql
+int__lk_meas_labevents_mapped.sql
+int__lk_meas_ab_clean.sql
+int__lk_meas_ab_mapped.sql
+int__lk_meas_organism_clean.sql
+int__lk_meas_organism_mapped.sql
+int__lk_meas_operator_concept.sql
+int__lk_meas_unit_concept.sql
+=== raw triage ===
+┌────────────────┬─────────────┬─────────┬─────────┬─────────┬─────────┐
+│  column_name   │ column_type │  null   │   key   │ default │  extra  │
+│    varchar     │   varchar   │ varchar │ varchar │ varchar │ varchar │
+├────────────────┼─────────────┼─────────┼─────────┼─────────┼─────────┤
+│ subject_id     │ BIGINT      │ YES     │ NULL    │ NULL    │ NULL    │
+│ stay_id        │ BIGINT      │ YES     │ NULL    │ NULL    │ NULL    │
+│ temperature    │ DOUBLE      │ YES     │ NULL    │ NULL    │ NULL    │
+│ heartrate      │ DOUBLE      │ YES     │ NULL    │ NULL    │ NULL    │
+│ resprate       │ DOUBLE      │ YES     │ NULL    │ NULL    │ NULL    │
+│ o2sat          │ DOUBLE      │ YES     │ NULL    │ NULL    │ NULL    │
+│ sbp            │ DOUBLE      │ YES     │ NULL    │ NULL    │ NULL    │
+│ dbp            │ DOUBLE      │ YES     │ NULL    │ NULL    │ NULL    │
+│ pain           │ VARCHAR     │ YES     │ NULL    │ NULL    │ NULL    │
+│ acuity         │ DOUBLE      │ YES     │ NULL    │ NULL    │ NULL    │
+│ chiefcomplaint │ VARCHAR     │ YES     │ NULL    │ NULL    │ NULL    │
+├────────────────┴─────────────┴─────────┴─────────┴─────────┴─────────┤
+│ 11 rows                                                    6 columns │
+└──────────────────────────────────────────────────────────────────────┘
+
+┌────────────┬──────────┬─────────────┬───────────┬───┬────────┬────────┬─────────┬────────┬──────────────────────┐
+│ subject_id │ stay_id  │ temperature │ heartrate │ … │  sbp   │  dbp   │  pain   │ acuity │    chiefcomplaint    │
+│   int64    │  int64   │   double    │  double   │   │ double │ double │ varchar │ double │       varchar        │
+├────────────┼──────────┼─────────────┼───────────┼───┼────────┼────────┼─────────┼────────┼──────────────────────┤
+│   10000032 │ 32952584 │        97.8 │      87.0 │ … │   71.0 │   43.0 │ 7       │    2.0 │ Hypotension          │
+│   10000032 │ 33258284 │        98.4 │      70.0 │ … │  106.0 │   63.0 │ 0       │    3.0 │ Abd pain, Abdomina…  │
+│   10000032 │ 35968195 │        99.4 │     105.0 │ … │  106.0 │   57.0 │ 10      │    3.0 │ n/v/d, Abd pain      │
+│   10000032 │ 38112554 │        98.9 │      88.0 │ … │  116.0 │   88.0 │ 10      │    3.0 │ Abdominal distention │
+│   10000032 │ 39399961 │        98.7 │      77.0 │ … │   96.0 │   50.0 │ 13      │    2.0 │ Abdominal distenti…  │
+├────────────┴──────────┴─────────────┴───────────┴───┴────────┴────────┴─────────┴────────┴──────────────────────┤
+│ 5 rows                                                                                     11 columns (9 shown) │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
