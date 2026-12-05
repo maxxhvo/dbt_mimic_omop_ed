@@ -163,12 +163,21 @@ Existing visit IDs never change, so other gold tables (conditions, drugs, …) d
 | Vital signs | 401,601 – 407,925 each | 4–6% of stays missing a given vital at triage |
 | Pain | 412,118 rows, 385,703 numeric | 26,415 (6.4%) not a valid 0–10 number (e.g. "unable", "13"); text kept |
 
-## 7. Known issues and decisions
-- **ED visits after admission (612).** The ED stay starts 8–22 hours after its linked admission (only 14 are admissions with two ED stays). Interpreted as ED visits that genuinely occurred after the admission began, not ETL errors; the link follows the timestamps correctly. Cohort decision pending: these are arguably not triage decisions leading to admission.
-- **Discharged-home ED stays chain to lab-only visits.** Both have `hadm_id = NULL`, so the `LAG` partition groups them. Harmless for the cohort (visits selected by concept 9203); fixable later by partitioning on `COALESCE(hadm_id, …)` per visit type.
-- **Arrival mode / disposition concepts.** `admitted_from_concept_id` / `discharged_to_concept_id` use the admissions lookup; values like `AMBULANCE`, `WALK IN`, `ADMITTED` map to 0. Source text is kept and used for analysis.
-- **`ed_concept_map.csv` and slide 8** still list 262 for admitted stays → update to 9203 only and re-run `dbt seed`. The seed documents the mappings; the models currently hard-code the concept IDs.
-- **ED linkage (raw data):** 202,990 of 203,016 admitted ED stays match an admission (99.99%); 39 of 205,504 ED patients are not in `patients`.
+## 7. Known limitations
 
-## 8. Next
-Rebuild the benchmark's ED cohort and critical outcome (ICU transfer within 12 hours or in-hospital death) from these OMOP tables with OHDSI tools, and compare cohort size and outcome rate with the benchmark (441,437 visits and 5.9% in v1.0; expect ≈ 418,000 in ED v2.2).
+- **ED visits after admission (612).** Some ED stays start 8–22 hours after their linked admission began; only 14 of these involve admissions with two ED stays. They are genuine ED visits during an ongoing admission, not ETL errors, and the `LAG` link follows the timestamps correctly. As a consequence, these stays are not linked forward to their admission, which accounts for part of the 1,181 hospitalizations the OMOP cohort misses relative to the raw data (99.7% agreement).
+- **Discharged-home ED stays chain to lab-only visits.** Both have `hadm_id = NULL`, so the `LAG` partition groups them, and `preceding_visit_occurrence_id` can link an ED stay to an unrelated outpatient visit. Admissions are distinguished by their source key (`subject|hadm`), so analyses that need ED-to-admission links filter on it.
+- **Arrival mode and disposition concepts.** `admitted_from_concept_id` and `discharged_to_concept_id` use the admissions lookup, so ED values such as `AMBULANCE`, `WALK IN` and `ADMITTED` map to concept 0. The source text is preserved in the `_source_value` columns and is what analyses use.
+- **ICU stays.** ICU time comes from `visit_detail` (built from MIMIC `transfers`) and is identified by care-site name, because most ICU units map to non-Visit concepts (stored as 0). This captures some ICU transfers that MIMIC's derived `icustays` table omits (928 additional 12-hour ICU transfers in the benchmark cohort, +0.2 percentage points).
+- **ID types.** OMOP IDs are stored as unsigned 64-bit hashes (`UBIGINT`), while the CDM specifies signed `bigint`. OHDSI tools such as Circe and PatientLevelPrediction cast or load IDs as signed integers, and about half the hashes fall outside that range; downstream analyses use a copy with converted IDs.
+- **Seed documentation.** `ed_concept_map.csv` still lists concept 262 for admitted ED stays; the models assign 9203 to all ED stays. The seed documents the mapping, while the models hard-code the concept IDs.
+- **Raw-data linkage.** 202,990 of 203,016 admitted ED stays match an admission (99.99%), and 39 of 205,504 ED patients are absent from `patients`; their 76 ED stays are not in OMOP.
+
+## 8. Downstream use
+
+The ED tables support the MIMIC-IV-ED benchmark (Xie et al., 2022) on OMOP:
+
+- **Cohort:** 425,011 ED visits; 418,025 adult visits with ESI from 201,214 patients (benchmark v1.0: 441,437). The 1.6% excluded for missing ESI matches the benchmark's 1.7%.
+- **Outcomes:** critical outcome 6.1% (benchmark 5.9%), with all outcome rates within 0.3 percentage points of the paper. Stay-level agreement with the benchmark's logic applied to the same raw data is at least 99.7% for every variable.
+- **Models:** ESI alone gives an AUROC of 0.806, and models with the benchmark's 64 features reach 0.867–0.883, all within 0.010 of the published results.
+- **OHDSI tools:** the cohort is reproduced with Capr/CohortGenerator, and the misclassification analysis uses FeatureExtraction, Cyclops and PatientLevelPrediction, which relies on the ID conversion described above.
